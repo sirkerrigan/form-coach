@@ -4,6 +4,8 @@ import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision"
 const button = document.querySelector("#camera_onoff_button")
 const video = document.querySelector<HTMLVideoElement>("#camera_feed")
 const errorMessage = document.querySelector("#error_message")
+const skeleton = document.querySelector<HTMLCanvasElement>("#skeleton")
+const ctx = skeleton?.getContext("2d") // brush for drawing
 
 let stream: MediaStream | null = null
 let landmarker: PoseLandmarker | null = null
@@ -62,8 +64,21 @@ button?.addEventListener("click", async () => {
 //detect one frame
 video?.addEventListener("loadeddata", () => {
   console.log("data loaded")
-  if (landmarker){
-    let poseResult = landmarker.detectForVideo(video,performance.now())
-    console.log(poseResult)
-  }
+  detectPose(video)
 })
+
+//pose detection
+function detectPose(video: HTMLVideoElement){
+  if (!stream) return// is camera is off, don't run
+  
+  if (landmarker){
+    const poseResult = landmarker.detectForVideo(video,performance.now())
+    if(poseResult.landmarks.length > 0){
+      const nose = poseResult.landmarks[0][0]// nose position
+      if (skeleton && ctx){
+        ctx.fillRect(nose.x*skeleton.width, nose.y*skeleton.height,5,5)
+      }
+    }
+  }
+  requestAnimationFrame(() => detectPose(video))
+}

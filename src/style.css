@@ -1,3 +1,7 @@
 #camera_feed {
   transform : scaleX(-1);
 }
+
+#skeleton {
+  border : 2px solid red;
+}
