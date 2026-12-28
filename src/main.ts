@@ -1,17 +1,37 @@
 import './style.css'
+import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision"
 
 const button = document.querySelector("#camera_onoff_button")
 const video = document.querySelector<HTMLVideoElement>("#camera_feed")
+const errorMessage = document.querySelector("#error_message")
 
 let stream: MediaStream | null = null
+let landmarker: PoseLandmarker | null = null
 
+//loading model for skeleton
+const loadModel = async () => {
+  const vision = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm")
+  landmarker = await PoseLandmarker.createFromOptions(vision, {
+    baseOptions: {
+      modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task"
+    },
+    runningMode: "VIDEO",
+    numPoses: 1
+  })
+  console.log(landmarker)
+}
 
+loadModel()
+
+// handling on/off camera
 button?.addEventListener("click", async () => {
   if (stream){
     for (const track of stream.getTracks()){
       track.stop()
     }
     
+    button.textContent = "Turn on camera"
+
     stream = null
     
     if(video){
@@ -19,15 +39,31 @@ button?.addEventListener("click", async () => {
     }
 
   }else {
+
     try {
       stream = await navigator.mediaDevices.getUserMedia({video: true, audio: false})
       if (video) {
         video.srcObject = stream
       }
-      console.log(stream)
+      button.textContent = "Turn off camera"
+      if (errorMessage){
+        errorMessage.textContent = ""
+      }
     }
     catch(error){
       console.log(error)
+      if (errorMessage){
+        errorMessage.textContent = "Couldn't turn on the camera. Check that it's connected and allowed in your browser."
+      }
     }
+  }
+})
+
+//detect one frame
+video?.addEventListener("loadeddata", () => {
+  console.log("data loaded")
+  if (landmarker){
+    let poseResult = landmarker.detectForVideo(video,performance.now())
+    console.log(poseResult)
   }
 })
