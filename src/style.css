@@ -3,5 +3,9 @@
 }
 
 #skeleton {
-  border : 2px solid red;
+  pointer-events: none;
+  transform: scaleX(-1);
+  position: absolute;
+  top: 0;
+  left: 0;
 }

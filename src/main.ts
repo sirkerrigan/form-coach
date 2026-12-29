@@ -1,11 +1,11 @@
 import './style.css'
-import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision"
+import { FilesetResolver, PoseLandmarker, type NormalizedLandmark } from "@mediapipe/tasks-vision"
 
 const button = document.querySelector("#camera_onoff_button")
 const video = document.querySelector<HTMLVideoElement>("#camera_feed")
 const errorMessage = document.querySelector("#error_message")
 const skeleton = document.querySelector<HTMLCanvasElement>("#skeleton")
-const ctx = skeleton?.getContext("2d") // brush for drawing
+const pen = skeleton?.getContext("2d") // brush for drawing
 
 let stream: MediaStream | null = null
 let landmarker: PoseLandmarker | null = null
@@ -15,7 +15,7 @@ const loadModel = async () => {
   const vision = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm")
   landmarker = await PoseLandmarker.createFromOptions(vision, {
     baseOptions: {
-      modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task"
+      modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task"
     },
     runningMode: "VIDEO",
     numPoses: 1
@@ -37,8 +37,10 @@ button?.addEventListener("click", async () => {
     stream = null
     
     if(video){
-      video.srcObject = null 
+      video.srcObject = null
     }
+
+    clearSkeleton()
 
   }else {
 
@@ -64,21 +66,51 @@ button?.addEventListener("click", async () => {
 //detect one frame
 video?.addEventListener("loadeddata", () => {
   console.log("data loaded")
+
+  if(skeleton){
+    skeleton.width = video.videoWidth
+    skeleton.height = video.videoHeight
+  }
   detectPose(video)
 })
 
 //pose detection
 function detectPose(video: HTMLVideoElement){
-  if (!stream) return// is camera is off, don't run
+  if (!stream || !(skeleton && pen)) return// is camera is off or no (skeleton and brush), don't run
+  
+  clearSkeleton()
   
   if (landmarker){
     const poseResult = landmarker.detectForVideo(video,performance.now())
+
     if(poseResult.landmarks.length > 0){
-      const nose = poseResult.landmarks[0][0]// nose position
-      if (skeleton && ctx){
-        ctx.fillRect(nose.x*skeleton.width, nose.y*skeleton.height,5,5)
-      }
+      const points = poseResult.landmarks[0]// body points position
+      
+      drawSkeleton(points)
     }
   }
   requestAnimationFrame(() => detectPose(video))
+}
+
+function drawSkeleton(points: NormalizedLandmark[]){
+  if (pen && skeleton){
+    for(let point of points){
+      pen.fillRect(point.x*skeleton.width, point.y*skeleton.height,5,5)// draw square on points
+    }
+
+    for(const pair of PoseLandmarker.POSE_CONNECTIONS){ //connect dots with lines POSE_CONNECTIONS is a list of dots that need to be connected
+      const from = points[pair.start]// POSE_CONNECTIONS doesn't have coordinates, just the numbers of points
+      const to = points[pair.end]
+      pen.beginPath()
+      pen.moveTo(from.x*skeleton.width, from.y*skeleton.height)
+      pen.lineTo(to.x*skeleton.width, to.y*skeleton.height)
+      pen.stroke()
+    }
+  }
+}
+
+function clearSkeleton(){
+  if (pen && skeleton){
+    pen.clearRect(0,0,skeleton.width,skeleton.height)
+  }
 }
